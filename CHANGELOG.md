@@ -15,6 +15,7 @@
 
 - Response enums match Barion values case-insensitively (`BankCard` and `Bankcard` are the same funding source).
 - The casts, the `IgnoresNullInput` trait, `CallbackController`, `idempotencyKeyFor()`, the secret redaction helpers and the exception named constructors are marked `@internal`. `idempotencyKeyFor()` is no longer listed on the facade.
+- README: repeated, concurrent and missed callbacks, the order of the callback events, and race-safe listener examples (conditional `update()`, `createOrFirst()`).
 
 ### Fixed
 

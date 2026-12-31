@@ -131,14 +131,14 @@ Every callback makes an outgoing API call, so the route has two rate limits:
 | `PaymentAuthorized`    | Verified status is `Authorized` (DelayedCapture payment, call `capture()` or `cancelAuthorization()`) |
 | `PaymentRefunded`      | The payment has succeeded refund transactions. It is dispatched in addition to the status event. |
 
-Every event has a `paymentState` property (`PaymentStateData`). A refund does not change the payment status: the payment stays `Succeeded`, its `total` drops, and a refund transaction appears. Use `$paymentState->refundTransactions()` (succeeded `Refund`, `RefundToBankCard` and `RefundToBankAccount` transactions) and `$paymentState->refundedAmount()`. Every later callback of the same payment dispatches `PaymentRefunded` again, so deduplicate refunds by their `transactionId`:
+Every event has a `paymentState` property (`PaymentStateData`). A refund does not change the payment status: the payment stays `Succeeded`, its `total` drops, and a refund transaction appears. Use `$paymentState->refundTransactions()` (succeeded `Refund`, `RefundToBankCard` and `RefundToBankAccount` transactions) and `$paymentState->refundedAmount()`. Every later callback of the same payment dispatches `PaymentRefunded` again, so deduplicate refunds by their `transactionId` (with a unique index on `barion_transaction_id`):
 
 ```php
 use Szabrob\LaravelBarion\Events\PaymentRefunded;
 
 Event::listen(function (PaymentRefunded $event): void {
     foreach ($event->paymentState->refundTransactions() as $refund) {
-        Refund::firstOrCreate(
+        Refund::createOrFirst(
             ['barion_transaction_id' => $refund->transactionId],
             ['amount' => $refund->total],
         );
@@ -153,19 +153,31 @@ use Szabrob\LaravelBarion\Events\PaymentSucceeded;
 Event::listen(function (PaymentSucceeded $event): void {
     $state = $event->paymentState;
 
-    $order = Order::where('barion_payment_id', $state->paymentId)->firstOrFail();
+    // One atomic update: of two callbacks running at the same time, only one
+    // changes the row, so the order is marked as paid exactly once.
+    $marked = Order::where('barion_payment_id', $state->paymentId)
+        ->whereNull('paid_at')
+        ->update(['paid_at' => $state->completedAt ?? now(), 'paid_amount' => $state->total]);
 
-    if ($order->isPaid()) {
-        return; // callbacks can repeat (e.g. after a refund): keep listeners idempotent
+    if ($marked === 0) {
+        return; // already paid by an earlier callback
     }
 
-    $order->markAsPaid($state->total, $state->completedAt);
+    // first time only: send the confirmation, start the fulfillment, ...
 });
 ```
 
-Barion may send the callback more than once for the same payment, for example after a refund. Write your listeners so that running them twice is safe.
-
 Set the path and middleware in `laravel-barion.callback`. To handle callbacks in your own controller instead, set `callback.enabled` to `false` and call `Barion::handleCallback($paymentId)` there. It queries the state and dispatches the same events. On the redirect (return) page, show the state from `Barion::paymentState($paymentId)`. Don't trust query parameters there either.
+
+#### Repeated and missed callbacks
+
+The package keeps no record of the callbacks it handled. Every callback queries the state and dispatches the events again, even when nothing changed. The only reliable place to deduplicate is your own database, so every listener has to be safe to run twice:
+
+- **Barion repeats callbacks.** It sends a callback when the payment changes (for example after a refund or a finished reservation), and it sends the same callback again when your app does not answer `200`: on an exception, a timeout or a `429`.
+- **The order of the events is fixed.** For one callback, `PaymentStateReceived` comes first, then the status event, then `PaymentRefunded`. They are dispatched synchronously, before the response is sent.
+- **A failing listener makes all of them run again.** The exception turns into an error response, Barion retries the callback later, and then every listener runs again, the ones that succeeded the first time too. Queue slow or fragile work (mail, invoices, external APIs) in a `ShouldQueue` listener or a job: the callback answers quickly, and a failure is retried by the queue instead of by Barion.
+- **Two callbacks can run at the same time.** Checking first (`if ($order->isPaid())`) and then writing is not enough, because both requests can pass the check. Change the state in one atomic step (a conditional `update()` as above, or a unique index with `createOrFirst()`, which turns the second insert into a read instead of a duplicate), or take a lock such as `Cache::lock("barion:{$state->paymentId}")`.
+- **A callback can be missed.** If your app is down for longer than Barion retries, or the callback URL is wrong, no event arrives. Don't rely on the callback alone: query `Barion::paymentState($paymentId)` on the redirect page too, and check old pending payments from a scheduled command.
 
 ### Payment state
 
