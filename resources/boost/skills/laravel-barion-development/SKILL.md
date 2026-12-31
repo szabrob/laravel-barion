@@ -70,7 +70,7 @@ Use this skill when a Laravel application takes payments through Barion with `sz
 - the callback route is rate limited per IP and paymentId (`callback.rate_limit`, default 120 per minute) and per IP in total (`callback.rate_limit_per_ip`, default 1000 per minute). Unknown payment ids get a 404.
 - hide the `x-pos-key` header in Telescope and other HTTP request loggers
 - Barion Pixel: `<x-laravel-barion::pixel />` in the layout `<head>`. It needs `BARION_PIXEL_ID` and accepts an optional `:nonce`.
-- tests: fake `api.test.barion.com/*` with `Http::fake()` and post to `/barion/callback`
+- tests: `Barion::fake()`, then `Barion::assertSent(PaymentRequestData::class, fn ($r) => ...)`, `assertSentTimes()`, `assertNotSent()`, `assertNothingSent()`, `assertPaymentStateQueried()`. Set the state with `Barion::fake()->withPaymentState($paymentId, PaymentStatus::Succeeded)` and post to `/barion/callback`: the real events are dispatched. Unknown payment ids throw `NotExistingPaymentId` (callback 404). Errors: `->respondWith(RefundRequestData::class, $responseOrClosureOrException)`. The fake skips config (no POS key, payee or default URLs); use `Http::fake()` only to test the exact JSON sent
 - full docs: the package `README.md`
 
 ## Examples

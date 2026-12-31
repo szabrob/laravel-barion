@@ -7,6 +7,10 @@
 - `PaymentStateData::$fundingSource` and `$allowedFundingSources` are `FundingSource` enums, and `$suggestedLocale` is a `Locale` enum, instead of strings. See the [upgrade guide](https://github.com/szabrob/laravel-barion/blob/main/UPGRADE.md).
 - `ApiErrorData::$endPoint` is renamed to `$endpoint`, and `ApiErrorData::$happenedAt` is a `CarbonImmutable` instead of a string.
 
+### Added
+
+- `Barion::fake()` test helper. It records every request instead of sending it, answers with successful responses, and offers `assertSent()`, `assertNotSent()`, `assertSentTimes()`, `assertNothingSent()`, `assertPaymentStateQueried()` and `sent()`. Set payment states with `withPaymentState()` and custom responses or exceptions with `respondWith()`.
+
 ### Changed
 
 - Response enums match Barion values case-insensitively (`BankCard` and `Bankcard` are the same funding source).

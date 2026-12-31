@@ -399,20 +399,54 @@ Place the component in your layout's `<head>`. It renders nothing when `BARION_P
 
 ### Testing your application
 
-The package uses the Laravel HTTP client, so you can fake Barion with `Http::fake()`:
+`Barion::fake()` replaces the Barion service with a fake. Nothing is sent to Barion: every request is recorded, and every operation answers with a successful response. Assert the requests by their request DTO class:
 
 ```php
-Http::fake([
-    'api.test.barion.com/v4/Payment/*/PaymentState' => Http::response([
-        'PaymentId' => $paymentId,
-        'Status' => 'Succeeded',
-        'Total' => 1500,
-        'Currency' => 'HUF',
-    ]),
-]);
+use Szabrob\LaravelBarion\Data\Requests\PaymentRequestData;
+use Szabrob\LaravelBarion\Data\Requests\RefundRequestData;
+use Szabrob\LaravelBarion\Facades\Barion;
+
+Barion::fake();
+
+$this->post('/checkout', ['order' => $order->id])->assertRedirect();
+
+Barion::assertSent(PaymentRequestData::class, fn (PaymentRequestData $request) => $request->transactions[0]->total === 1500.0);
+Barion::assertSentTimes(PaymentRequestData::class, 1);
+Barion::assertNotSent(RefundRequestData::class);
+Barion::assertNothingSent();
+```
+
+`Barion::sent(PaymentRequestData::class)` returns the recorded requests, for example to read the generated `paymentRequestId`.
+
+Payments started on the fake get a random Barion-style `paymentId` and transaction ids, and their state is `Prepared`. Set the state that `paymentState()` and the callback get with `withPaymentState()`. A status is enough: for a payment started on the fake, the state carries the ids, amounts, currency and transactions of the start request. You can also pass a full `PaymentStateData`, or an exception to throw. The state of a payment the fake does not know throws a `BarionApiException` with `NotExistingPaymentId`, so the callback answers 404.
+
+```php
+use Illuminate\Support\Facades\Event;
+use Szabrob\LaravelBarion\Enums\PaymentStatus;
+use Szabrob\LaravelBarion\Events\PaymentSucceeded;
+
+Event::fake([PaymentSucceeded::class]);
+Barion::fake()->withPaymentState($paymentId, PaymentStatus::Succeeded);
 
 $this->post('/barion/callback', ['paymentId' => $paymentId])->assertOk();
+
+Event::assertDispatched(PaymentSucceeded::class);
+Barion::assertPaymentStateQueried($paymentId);
 ```
+
+`handleCallback()` is not faked: it reads the faked state and dispatches the real events. To test error handling, give a response, a closure that builds one from the request, or an exception for a request class:
+
+```php
+use Szabrob\LaravelBarion\Data\Responses\ApiErrorData;
+use Szabrob\LaravelBarion\Exceptions\BarionApiException;
+
+Barion::fake()->respondWith(
+    RefundRequestData::class,
+    new BarionApiException('Refund failed.', 400, [new ApiErrorData(errorCode: 'RefundFailed')]),
+);
+```
+
+The fake does not check the configuration: it needs no POS key or payee, and it does not fill in the default redirect URL, callback URL or payee. To test the exact JSON sent to Barion, use `Http::fake()` instead, because the package uses the Laravel HTTP client.
 
 ## Workbench (manual testing)
 
