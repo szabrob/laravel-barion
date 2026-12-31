@@ -23,7 +23,7 @@
                     <dt>Összeg</dt><dd>{{ $state->total }} {{ $state->currency?->value }}</dd>
                     <dt>RequestId</dt><dd><code>{{ $state->paymentRequestId }}</code></dd>
                     <dt>Shop</dt><dd>{{ $state->posName }}</dd>
-                    <dt>Fizetési mód</dt><dd>{{ $state->paymentMethod ?? $state->fundingSource ?? '–' }}
+                    <dt>Fizetési mód</dt><dd>{{ $state->paymentMethod ?? $state->fundingSource?->value ?? '–' }}
                         @if ($state->fundingInformation?->bankCard) ({{ $state->fundingInformation->bankCard->bankCardType }} •••• {{ $state->fundingInformation->bankCard->maskedPan }}) @endif</dd>
                     <dt>Létrehozva</dt><dd>{{ $state->createdAt?->toDateTimeString() }} UTC</dd>
                     <dt>Lezárva</dt><dd>{{ $state->completedAt?->toDateTimeString() ?? '–' }}</dd>

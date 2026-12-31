@@ -34,6 +34,8 @@ final class BarionApiException extends BarionException
 
     /**
      * @param  array<array-key, mixed>  $body
+     *
+     * @internal
      */
     public static function fromResponse(string $endpoint, int $status, array $body): self
     {

@@ -9,6 +9,12 @@ use Illuminate\Http\Response;
 use Szabrob\LaravelBarion\Exceptions\BarionApiException;
 use Szabrob\LaravelBarion\LaravelBarion;
 
+/**
+ * Serves the callback route registered from the callback config. To handle
+ * callbacks in your own controller, call Barion::handleCallback() there.
+ *
+ * @internal
+ */
 final class CallbackController
 {
     /**

@@ -2,8 +2,13 @@
 
 declare(strict_types=1);
 
+use Carbon\CarbonImmutable;
+use Szabrob\LaravelBarion\Data\Responses\ApiErrorData;
 use Szabrob\LaravelBarion\Data\Responses\CompletePaymentResponseData;
+use Szabrob\LaravelBarion\Data\Responses\PaymentStateData;
 use Szabrob\LaravelBarion\Data\Responses\UserNameData;
+use Szabrob\LaravelBarion\Enums\FundingSource;
+use Szabrob\LaravelBarion\Enums\Locale;
 use Szabrob\LaravelBarion\Exceptions\BarionApiException;
 use Szabrob\LaravelBarion\Exceptions\BarionResponseException;
 
@@ -55,4 +60,42 @@ it('builds an API exception from a body without an Errors list', function (): vo
 
     expect($exception->errors)->toBe([])
         ->and($exception->getMessage())->toBe('Barion API request to [/v2/Payment/Start] failed with status 503.');
+});
+
+it('casts the funding sources and the suggested locale of a payment state to enums', function (): void {
+    $state = PaymentStateData::from([
+        ...paymentStateResponse(),
+        'FundingSource' => 'BankCard',
+        'AllowedFundingSources' => ['Balance', 'Bankcard', 'GooglePay'],
+        'SuggestedLocale' => 'hu-HU',
+    ]);
+
+    expect($state->fundingSource)->toBe(FundingSource::BankCard)
+        ->and($state->allowedFundingSources)->toBe([FundingSource::Balance, FundingSource::BankCard, FundingSource::GooglePay])
+        ->and($state->suggestedLocale)->toBe(Locale::Hungarian);
+});
+
+it('drops funding sources and locales it does not know', function (): void {
+    $state = PaymentStateData::from([
+        ...paymentStateResponse(),
+        'FundingSource' => 'Crypto',
+        'AllowedFundingSources' => ['All', 'Crypto', null, 12],
+        'SuggestedLocale' => 'xx-XX',
+    ]);
+
+    expect($state->fundingSource)->toBeNull()
+        ->and($state->allowedFundingSources)->toBe([FundingSource::All])
+        ->and($state->suggestedLocale)->toBeNull();
+});
+
+it('maps the endpoint and the time of a Barion error', function (): void {
+    $error = ApiErrorData::from([
+        'ErrorCode' => 'NotExistingPaymentId',
+        'EndPoint' => 'https://api.test.barion.com/v4/Payment/x/PaymentState',
+        'HappenedAt' => '2026-11-08T10:00:00.1234567Z',
+    ]);
+
+    expect($error->endpoint)->toBe('https://api.test.barion.com/v4/Payment/x/PaymentState')
+        ->and($error->happenedAt)->toBeInstanceOf(CarbonImmutable::class)
+        ->and($error->happenedAt?->toIso8601ZuluString())->toBe('2026-11-08T10:00:00Z');
 });

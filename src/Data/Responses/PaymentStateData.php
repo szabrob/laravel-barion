@@ -14,6 +14,8 @@ use Szabrob\LaravelBarion\Data\Casts\BarionDateTimeCast;
 use Szabrob\LaravelBarion\Data\Casts\LenientEnumCast;
 use Szabrob\LaravelBarion\Data\Concerns\IgnoresNullInput;
 use Szabrob\LaravelBarion\Enums\Currency;
+use Szabrob\LaravelBarion\Enums\FundingSource;
+use Szabrob\LaravelBarion\Enums\Locale;
 use Szabrob\LaravelBarion\Enums\PaymentStatus;
 use Szabrob\LaravelBarion\Enums\PaymentType;
 use Szabrob\LaravelBarion\Enums\RecurrenceType;
@@ -35,7 +37,7 @@ final class PaymentStateData extends Data
     public const array REFUND_TRANSACTION_TYPES = ['Refund', 'RefundToBankCard', 'RefundToBankAccount'];
 
     /**
-     * @param  array<int, string>  $allowedFundingSources
+     * @param  array<int, FundingSource>  $allowedFundingSources  Unknown funding sources are left out.
      * @param  array<int, TransactionDetailData>  $transactions
      * @param  string|null  $traceId  The 3D Secure trace id of a token payment. Store it from the first payment and send it with every later charge of the token. Barion does not return the recurrenceId here: keep the one you generated.
      */
@@ -54,8 +56,10 @@ final class PaymentStateData extends Data
         public readonly ?string $posOwnerCountry = null,
         #[WithCast(LenientEnumCast::class, PaymentType::class)]
         public readonly ?PaymentType $paymentType = null,
-        public readonly ?string $fundingSource = null,
+        #[WithCast(LenientEnumCast::class, FundingSource::class)]
+        public readonly ?FundingSource $fundingSource = null,
         public readonly ?FundingInformationData $fundingInformation = null,
+        #[WithCast(LenientEnumCast::class, FundingSource::class)]
         public readonly array $allowedFundingSources = [],
         public readonly ?bool $guestCheckout = null,
         #[WithCast(BarionDateTimeCast::class)]
@@ -73,7 +77,8 @@ final class PaymentStateData extends Data
         public readonly ?Currency $currency = null,
         #[DataCollectionOf(TransactionDetailData::class)]
         public readonly array $transactions = [],
-        public readonly ?string $suggestedLocale = null,
+        #[WithCast(LenientEnumCast::class, Locale::class)]
+        public readonly ?Locale $suggestedLocale = null,
         public readonly ?float $fraudRiskScore = null,
         public readonly ?string $redirectUrl = null,
         public readonly ?string $callbackUrl = null,

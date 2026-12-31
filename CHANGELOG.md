@@ -2,6 +2,20 @@
 
 ## [Unreleased](https://github.com/szabrob/laravel-barion/compare/v0.3.1...HEAD)
 
+### Breaking Changes
+
+- `PaymentStateData::$fundingSource` and `$allowedFundingSources` are `FundingSource` enums, and `$suggestedLocale` is a `Locale` enum, instead of strings. See the [upgrade guide](https://github.com/szabrob/laravel-barion/blob/main/UPGRADE.md).
+- `ApiErrorData::$endPoint` is renamed to `$endpoint`, and `ApiErrorData::$happenedAt` is a `CarbonImmutable` instead of a string.
+
+### Changed
+
+- Response enums match Barion values case-insensitively (`BankCard` and `Bankcard` are the same funding source).
+- The casts, the `IgnoresNullInput` trait, `CallbackController`, `idempotencyKeyFor()`, the secret redaction helpers and the exception named constructors are marked `@internal`. `idempotencyKeyFor()` is no longer listed on the facade.
+
+### Fixed
+
+- A number in an enum-valued response field (for example `"Currency": 12`) no longer makes the whole response unmappable; it is treated as an unknown value.
+
 ## [v0.3.1](https://github.com/szabrob/laravel-barion/compare/v0.3.0...v0.3.1) - 2026-11-09
 
 ### Added

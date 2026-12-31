@@ -27,6 +27,8 @@ final class BarionResponseException extends BarionException
     /**
      * @param  class-string  $dataClass
      * @param  array<array-key, mixed>  $body
+     *
+     * @internal
      */
     public static function unmappable(string $endpoint, string $dataClass, array $body, Throwable $previous): self
     {

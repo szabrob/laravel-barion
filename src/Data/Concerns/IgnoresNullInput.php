@@ -8,6 +8,8 @@ namespace Szabrob\LaravelBarion\Data\Concerns;
  * Barion sends null for absent values (e.g. "Items": null). Dropping them
  * before the pipeline lets the property defaults apply, so response DTOs can
  * be created from raw Barion JSON as well.
+ *
+ * @internal
  */
 trait IgnoresNullInput
 {

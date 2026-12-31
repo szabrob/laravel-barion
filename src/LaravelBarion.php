@@ -178,6 +178,8 @@ class LaravelBarion
      * (even from a re-queued job) cannot execute it twice.
      *
      * @param  array<array-key, mixed>  $body
+     *
+     * @internal
      */
     public function idempotencyKeyFor(string $endpoint, array $body): string
     {

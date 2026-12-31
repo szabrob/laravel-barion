@@ -14,6 +14,8 @@ use Spatie\LaravelData\Support\DataProperty;
 /**
  * Barion returns ISO-8601 timestamps with a varying fraction precision and
  * sometimes without an offset; values without an offset are UTC.
+ *
+ * @internal
  */
 final class BarionDateTimeCast implements Cast
 {
