@@ -71,8 +71,13 @@ jobs:
       - name: Linter
         run: composer lint:check
 
+      # Type coverage is static analysis of src and does not depend on the
+      # matrix, so one lane runs it. That lane must resolve Pest 5:
+      # pest-plugin-type-coverage 4.x (Pest 4, used with Laravel 12, PHP 8.3
+      # and prefer-lowest) writes its cache from parallel forks without a
+      # reliable lock, which corrupts it now and then (ParseError in .temp/v3.php).
       - name: Type Coverage
-        if: runner.os != 'Windows'
+        if: runner.os != 'Windows' && matrix.php == '8.5' && matrix.laravel == '13.*' && matrix.stability == 'prefer-stable'
         run: composer test:types
 
       - name: Test Suite
